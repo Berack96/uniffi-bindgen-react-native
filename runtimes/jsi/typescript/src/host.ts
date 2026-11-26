@@ -17,7 +17,12 @@ export interface UniffiJsiLibrary {
   register(definitions: ModuleDefinitions): RegisteredPlayer;
 }
 
-/** The shape of `globalThis.uniffi` once the native player is installed. */
+/**
+ * `globalThis.uniffi` once the native player is installed, as far as `open`.
+ * It also carries `createFinalizationRegistry`, left out here because only the
+ * generated bindings call it, and they reach it untyped where Hermes has no
+ * `FinalizationRegistry`.
+ */
 export interface UniffiJsiHost {
   open(target: UniffiOpenTarget): UniffiJsiLibrary;
 }
