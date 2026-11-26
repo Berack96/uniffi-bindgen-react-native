@@ -5,8 +5,7 @@
  */
 import NativeUniffiPlayer from "./NativeUniffiPlayer";
 
-/** What a generated binding hands to `globalThis.uniffi.open(...)`. */
-export type UniffiOpenTarget = string | { name: string } | { path: string };
+export type { UniffiOpenTarget, UniffiJsiLibrary, UniffiJsiHost } from "./host";
 
 // A full reload builds a new JS runtime with a fresh module registry, so this
 // module is evaluated again there and installs again, by design. Within one
