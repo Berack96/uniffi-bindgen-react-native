@@ -4,6 +4,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/
  */
 import {
+  CALL_UNEXPECTED_ERROR,
   UniffiInternalError,
   type ModuleDefinitions,
   type UniffiRustCallStatus,
@@ -385,12 +386,28 @@ export class ReceiverCore {
     }
 
     // Rust wants a value now, and a port can only answer later.
+    const message =
+      `worker: callback "${plan.name}" needs a synchronous reply, which a channel cannot give; ` +
+      "make the method `async fn` in Rust";
+
+    if (plan.hasRustCallStatus) {
+      // Generated `--async` code never registers a sync method, so only a
+      // hand-written definition lands here. Failing the call keeps the error
+      // on Rust's side; a throw would unwind through the player instead.
+      return () => {
+        this.releaseIfInvocation(id, lifetime);
+        return {
+          code: CALL_UNEXPECTED_ERROR,
+          errorBuf: new TextEncoder().encode(message),
+        };
+      };
+    }
+
+    // No uniffi callback shape is both sync and status-less, so this is
+    // unreachable from generated code; a throw is the only way to refuse.
     return () => {
       this.releaseIfInvocation(id, lifetime);
-      throw new Error(
-        `worker: callback "${plan.name}" needs a synchronous reply, which a channel cannot give; ` +
-          "make the method `async fn` in Rust",
-      );
+      throw new Error(message);
     };
   }
 }
