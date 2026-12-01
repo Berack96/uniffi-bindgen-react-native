@@ -50,10 +50,11 @@ fn run_rung(
 /// [`WORKER_BOOTSTRAP_FILE`] and returns a sender over the bindgen's merged
 /// table, so the generated `initialize()` never runs. `capabilities` is a
 /// TypeScript array literal. With `fresh`, an isolated case gets a Worker of
-/// its own; without it, it shares the first.
+/// its own; without it, it shares the first. `openChannel` gives a case a
+/// Worker of its own, which the case may close.
 ///
 /// `close` ends every Worker: a live one would keep node running after the
-/// summary.
+/// summary. It fails if any Worker crashed during the run.
 pub(crate) fn channel_host(
     flavour: &str,
     capabilities: &str,
@@ -69,6 +70,7 @@ import {{ createSender }} from "@ubjs/worker";
 import type {{ ConformanceHost }} from "@/conformance";
 import {{ PLAYER_DEFINITIONS }} from "./{DEFINITIONS_MODULE}";
 const opened: {{ sender: {{ close(): void }}; worker: Worker }}[] = [];
+const crashed: string[] = [];
 let closing = false;
 async function open(): Promise<any> {{
   const ch = new MessageChannel();
@@ -76,6 +78,11 @@ async function open(): Promise<any> {{
     workerData: {{ port: ch.port1 }}, transferList: [ch.port1], execArgv: [],
   }});
   const sender: any = createSender(PLAYER_DEFINITIONS, ch.port2);
+  // Closing a node sender closes both ends, so a case that closes its own
+  // channel may see its Worker exit by itself, which is expected.
+  let closed = false;
+  const closeSender = sender.close;
+  sender.close = () => {{ closed = true; closeSender(); }};
   // A node MessagePort never reports its far end closing: without this,
   // every call to a dead Worker waits out its case timeout. A Worker that
   // fails to load emits both `error` and `exit`; report it once.
@@ -86,8 +93,17 @@ async function open(): Promise<any> {{
     writeSync(2, `worker failed: ${{why}}\n`);
     sender.close();
   }};
-  worker.on("error", (e) => failed(String(e)));
-  worker.on("exit", (code) => {{ if (!closing) failed(`exited with ${{code}}`); }});
+  // A Worker that crashes after its channel closed is a far-end failure no
+  // case can see, so `close` fails the run with it. A natural exit after
+  // close has code 0.
+  worker.on("error", (e) => {{
+    if (!closing) crashed.push(String(e));
+    failed(String(e));
+  }});
+  worker.on("exit", (code) => {{
+    if (code !== 0 && !closing) crashed.push(`exited with ${{code}}`);
+    if (!closing && !closed) failed(`exited with ${{code}}`);
+  }});
   opened.push({{ sender, worker }});
   // Wait for the Worker to answer once, so its start-up (tsx, the
   // bindings, the library) isn't charged to the first case's timeout,
@@ -99,10 +115,11 @@ async function open(): Promise<any> {{
 }}
 export const host: ConformanceHost = {{
   flavour: "{flavour}", profile: "async", capabilities: {capabilities}, filter: {filter},
-  open,{fresh}
+  open,{fresh} openChannel: open,
   close: async () => {{
     closing = true;
     for (const o of opened) {{ o.sender.close(); await o.worker.terminate(); }}
+    if (crashed.length > 0) throw new Error(`a Worker crashed: ${{crashed.join("; ")}}`);
   }},
   log: (line) => {{ writeSync(1, line + "\n"); }},
 }};
