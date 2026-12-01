@@ -19,9 +19,10 @@ export interface UniffiJsiLibrary {
 
 /**
  * `globalThis.uniffi` once the native player is installed, as far as `open`.
- * It also carries `createFinalizationRegistry`, left out here because only the
- * generated bindings call it, and they reach it untyped where Hermes has no
- * `FinalizationRegistry`.
+ * It also carries `createFinalizationRegistry`, left out here because its
+ * callers reach it untyped where Hermes has no `FinalizationRegistry`: the
+ * generated bindings, user code (as `docs/src/idioms/gc.md` describes), and
+ * the conformance suite's host, through the generated bindings.
  */
 export interface UniffiJsiHost {
   open(target: UniffiOpenTarget): UniffiJsiLibrary;
