@@ -8,10 +8,29 @@
 // case that starts passing fails the rung, so this list cannot go stale.
 import type { TodoList } from "@/conformance";
 
+const NO_ASYNC_ENTRIES =
+  "jsi2 has no async entries until the native async poll loop lands";
+
 export const TODO: TodoList = {
   napi: {},
   wasm2: {},
-  jsi2: {},
+  jsi2: {
+    "r08.resolves": NO_ASYNC_ENTRIES,
+    "r08.buffer-result-freeable": NO_ASYNC_ENTRIES,
+    "r08.error-status": NO_ASYNC_ENTRIES,
+    "r08.in-flight-out-of-order": NO_ASYNC_ENTRIES,
+    "r08.async-object": NO_ASYNC_ENTRIES,
+    "r08.callback-widths": NO_ASYNC_ENTRIES,
+    "r08.callback-buffers": NO_ASYNC_ENTRIES,
+    "r08.callback-error": NO_ASYNC_ENTRIES,
+    "r08.callback-freed-once": NO_ASYNC_ENTRIES,
+    "r08.panic": NO_ASYNC_ENTRIES,
+    "r09.abort-mid-flight": NO_ASYNC_ENTRIES,
+    "r09.abort-one-of-two": NO_ASYNC_ENTRIES,
+    "r09.abort-after-completion": NO_ASYNC_ENTRIES,
+    "r09.abort-while-awaiting-callback": NO_ASYNC_ENTRIES,
+    "r09.rust-drops-callback": NO_ASYNC_ENTRIES,
+  },
   "async-wasm": {},
   "async-napi": {},
 };
